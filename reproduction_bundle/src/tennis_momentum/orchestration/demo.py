@@ -17,9 +17,9 @@ from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from tennis_momentum.orchestration.runlog import RunLog, sha256_file, utc_now
+from tennis_momentum.orchestration.demo_logging import WARNING, DemoLog, write_table
+from tennis_momentum.orchestration.runlog import sha256_file
 
-WARNING = "UNSAFE DEMO — INVALID FOR SCIENTIFIC INFERENCE"
 SEED = 20260905
 EVENTS = ("wimbledon", "usopen")
 EXPECTED = {"wimbledon": (252, 47644), "usopen": (253, 44783)}
@@ -49,47 +49,6 @@ LEAKAGE = {
 }
 
 
-def write_table(path: Path, frame: pd.DataFrame) -> None:
-    """Keep the warning in each row, including explicit empty-log sentinels."""
-    frame = frame.copy()
-    if frame.empty:
-        frame = pd.DataFrame(
-            [{"record_type": "no_records"}], columns=[*frame.columns, "record_type"]
-        )
-    frame["warning"] = WARNING
-    path.parent.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(path, index=False)
-
-
-class DemoLog(RunLog):
-    """Label demo logging without altering the production RunLog."""
-
-    def _write_manifest(self):
-        (self.manifests_dir / "run_manifest.json").write_text(
-            json.dumps(self.manifest, indent=2, sort_keys=True, ensure_ascii=False),
-            encoding="utf-8",
-        )
-
-    def emit(self, event, *, phase, severity="INFO", message, **detail):
-        row = {
-            "run_id": self.run_id,
-            "timestamp_utc": utc_now(),
-            "event": event,
-            "phase": phase,
-            "severity": severity,
-            "message": message,
-            "warning": WARNING,
-            **detail,
-        }
-        with self.events_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row, sort_keys=True, ensure_ascii=False, default=str) + "\n")
-        self.console.print(f"{WARNING} | {event} | {message}")
-
-    @staticmethod
-    def _write_csv(path, rows):
-        write_table(path, pd.DataFrame(rows))
-
-
 def name_key(value) -> str:
     if value is None or pd.isna(value):
         return ""
@@ -114,7 +73,7 @@ def load_aliases(root):
     return ledger, dict(zip(keys, ledger.tour_history_name.map(name_key), strict=True))
 
 
-def reconcile(metadata, history, available, aliases):
+def reconcile(metadata, history, available, aliases, log=None):
     """Retain the union of PBP and metadata IDs, including ambiguous/missing rows."""
     history = history.copy()
     history["event"] = history.tourney_name.map(event_key)
@@ -125,7 +84,8 @@ def reconcile(metadata, history, available, aliases):
         indexed.setdefault(key, []).append(row)
     rows = []
     ids = sorted(set(metadata.match_id) | set(available))
-    for match_id in ids:
+    matches = log.iter_units(ids, "matches", console_every=50) if log else ids
+    for match_id in matches:
         group = metadata[metadata.match_id == match_id]
         meta = group.iloc[0].to_dict() if len(group) == 1 else {}
         parts = match_id.split("-")
@@ -255,7 +215,7 @@ def features(points):
     return points.replace([np.inf, -np.inf], np.nan)
 
 
-def fit_models(points, seed=SEED):
+def fit_models(points, seed=SEED, log=None):
     train, test = (points[points.event == event].copy() for event in EVENTS)
     if set(train.match_id) & set(test.match_id):
         raise ValueError("Training and demonstration test matches overlap")
@@ -266,12 +226,28 @@ def fit_models(points, seed=SEED):
     ].reset_index(drop=True)
     metrics, calibration, preprocess = [], [], {}
     y = predictions.target_p1.to_numpy()
-    for model, cols in SPECS.items():
+    specs = (
+        log.iter_units(SPECS.items(), "models", describe=lambda item: item[0])
+        if log
+        else SPECS.items()
+    )
+    for model, cols in specs:
         estimator = make_pipeline(
             SimpleImputer(strategy="median", keep_empty_features=True),
             StandardScaler(),
             LogisticRegression(random_state=seed, max_iter=2000, solver="lbfgs", tol=1e-8),
         )
+        if log:
+            log.emit(
+                "MODEL_INPUT",
+                phase=1,
+                message=f"{model}: train={len(train):,}; test={len(test):,}; features={cols}",
+                train_points=len(train),
+                test_points=len(test),
+                features=cols,
+                missing_train=train[cols].isna().sum().to_dict(),
+                missing_test=test[cols].isna().sum().to_dict(),
+            )
         estimator.fit(train[cols], train.target_p1)
         if estimator[-1].n_iter_.max() >= estimator[-1].max_iter:
             raise ValueError(f"{model}: optimizer did not converge")
@@ -325,41 +301,79 @@ def fit_models(points, seed=SEED):
             "coefficients": estimator[-1].coef_.tolist(),
             "intercept": estimator[-1].intercept_.tolist(),
         }
+        if log:
+            log.emit(
+                "MODEL_METRICS",
+                phase=1,
+                message=f"{model}: log_loss={metrics[-1]['log_loss']:.6f}; Brier={metrics[-1]['brier_score']:.6f}; AUC={metrics[-1]['auc']:.6f}; accuracy={metrics[-1]['accuracy']:.6f}",
+                metrics=metrics[-1],
+                iterations=int(estimator[-1].n_iter_.max()),
+            )
     predictions["warning"] = WARNING
     return pd.DataFrame(metrics), pd.DataFrame(calibration), predictions, preprocess
 
 
-def verify_sources(root):
+def verify_sources(root, log=None):
     config = json.loads((root / "configs/demo_sources.json").read_text())
-    for source in config["sources"]:
+    sources = (
+        log.iter_units(config["sources"], "source files", describe=lambda item: item["path"])
+        if log
+        else config["sources"]
+    )
+    for source in sources:
         path = root / source["path"]
         if not path.exists():
             raise ValueError(f"Missing {source['path']}; run scripts/acquire_demo_data.py")
         if sha256_file(path) != source["sha256"]:
             raise ValueError(f"Source hash mismatch: {source['path']}")
+        if log:
+            log.emit(
+                "SOURCE_VERIFIED",
+                phase=0,
+                severity="DEBUG",
+                message=f"{source['path']}: {path.stat().st_size:,} bytes; SHA-256 matched",
+                source_path=source["path"],
+                size_bytes=path.stat().st_size,
+                sha256=source["sha256"],
+            )
     return config
 
 
-def load_data(root):
+def load_data(root, log=None):
     archive = root / "data/raw/upstream/tennis-sackmann-archive"
-    metadata, histories, raw = [], [], []
+    loaded = {"metadata": [], "history": [], "points": []}
+    jobs = []
     for event, folder in [("wimbledon", "Wimbledon"), ("usopen", "USOpen")]:
-        metadata.append(
-            pd.read_csv(archive / f"slam_pointbypoint/2024-{event}-matches.csv", dtype=str)
+        jobs.append(("metadata", event, archive / f"slam_pointbypoint/2024-{event}-matches.csv"))
+        jobs.append(
+            ("points", event, root / f"inputs/Collated/PBP/{folder}/2024-{event}-points.csv")
         )
-        frame = pd.read_csv(
-            root / f"inputs/Collated/PBP/{folder}/2024-{event}-points.csv", low_memory=False
-        )
-        frame["event"] = event
-        raw.append(frame)
     for tour in ["atp", "wta"]:
-        frame = pd.read_csv(archive / f"{tour}/{tour}_matches_2024.csv", low_memory=False)
-        frame["tour"] = tour.upper()
-        histories.append(frame)
-    return (
-        pd.concat(metadata, ignore_index=True),
-        pd.concat(histories, ignore_index=True),
-        pd.concat(raw, ignore_index=True),
+        jobs.append(("history", tour, archive / f"{tour}/{tour}_matches_2024.csv"))
+    work = log.iter_units(jobs, "CSV files", describe=lambda item: item[2].name) if log else jobs
+    for kind, label, path in work:
+        frame = (
+            pd.read_csv(path, dtype=str)
+            if kind == "metadata"
+            else pd.read_csv(path, low_memory=False)
+        )
+        if kind == "points":
+            frame["event"] = label
+        if kind == "history":
+            frame["tour"] = label.upper()
+        loaded[kind].append(frame)
+        if log:
+            log.emit(
+                "FILE_LOADED",
+                phase=0,
+                message=f"{path.name}: rows={len(frame):,}; columns={len(frame.columns)}",
+                source_path=str(path.relative_to(root)),
+                rows=len(frame),
+                columns=len(frame.columns),
+            )
+            log.preview(path.name, frame)
+    return tuple(
+        pd.concat(loaded[kind], ignore_index=True) for kind in ["metadata", "history", "points"]
     )
 
 
@@ -417,23 +431,66 @@ def run_unsafe_demo(root, *, allow_known_leakage=False, mode="dev", run_id=None)
         synthetic_data_used=False,
     )
     log._write_manifest()
-    log.human_lines.insert(0, WARNING)
     log.warnings.append({"message": WARNING, "reason": "Deliberate use of contaminated inputs"})
     output = root / "outputs/unsafe_demo"
     try:
         with log.stage(0, "Verify immutable real-data sources"):
-            sources = verify_sources(root)
+            sources = verify_sources(root, log=log)
             ledger, aliases = load_aliases(root)
-            metadata, history, raw = load_data(root)
-            crosswalk = reconcile(metadata, history, set(raw.match_id), aliases)
-            points, flow = clean_points(raw)
+            metadata, history, raw = load_data(root, log=log)
+            crosswalk = reconcile(metadata, history, set(raw.match_id), aliases, log=log)
+            log.preview(
+                "Match crosswalk",
+                crosswalk,
+                [
+                    "match_id",
+                    "player1",
+                    "player2",
+                    "candidate_count",
+                    "reconciliation_status",
+                    "retirement",
+                ],
+            )
+            log.note(
+                "Match reconciliation",
+                "All available matches retained in crosswalk",
+                str(crosswalk.reconciliation_status.value_counts().to_dict()),
+                "Permissive demo identity resolution only",
+                "Filter and order actual point rows",
+            )
+            log.emit(
+                "FEATURE_START",
+                phase=0,
+                message=f"Filtering and preparing {len(raw):,} rows; order=PointNumber",
+            )
+            points, flow = log.call("Filter and order actual points", clean_points, raw)
             points = points.merge(
                 crosswalk[["match_id", "retirement", "reconciliation_status"]],
                 on="match_id",
                 how="left",
                 validate="many_to_one",
             )
-            points = features(points)
+            points = log.call("Construct demonstration features", features, points)
+            log.preview("Point-row conservation", flow)
+            log.preview(
+                "Prepared point features",
+                points,
+                [
+                    "match_id",
+                    "point_number",
+                    "p1_server",
+                    "past_p1_rate",
+                    "previous_point",
+                    "score_diff",
+                ],
+            )
+            log.note(
+                "Point preparation",
+                "Filtered markers; reconstructed lagged comparator features",
+                f"raw={len(raw):,}; included={len(points):,}; excluded={len(raw) - len(points):,}",
+                "Known-leaked specifications remain unsafe",
+                "Validate counts, aliases and elapsed-time diagnostics",
+            )
             observed = {
                 event: (
                     int((crosswalk.has_pbp & crosswalk.event.eq(event)).sum()),
@@ -484,11 +541,31 @@ def run_unsafe_demo(root, *, allow_known_leakage=False, mode="dev", run_id=None)
             elapsed = pd.to_timedelta(points.ElapsedTime, errors="coerce")
             reversals = elapsed.groupby(points.match_id).diff().lt(pd.Timedelta(0))
             elapsed_reversal_matches = int(points.loc[reversals, "match_id"].nunique())
+            log.preview("Alias usage", ledger)
+            log.note(
+                "Data checks",
+                "Expected counts compared with observations",
+                f"retirements={retirements}; elapsed-reversal matches={elapsed_reversal_matches}",
+                "Elapsed time excluded from ordering; retirements retained",
+                "Fit four models using Wimbledon only",
+            )
         with log.stage(1, "Fit four mechanical models: Wimbledon to US Open"):
-            metrics, calibration, predictions, preprocessing = fit_models(points)
+            metrics, calibration, predictions, preprocessing = fit_models(points, log=log)
+            log.preview(
+                "Mechanical model metrics",
+                metrics,
+                ["model", "log_loss", "brier_score", "auc", "accuracy"],
+            )
+            log.note(
+                "Model evaluation",
+                "Four models fitted and evaluated",
+                f"train={int(metrics.train_points.iloc[0]):,}; test={len(predictions):,}; models={len(metrics)}",
+                "Leaked-model improvements are contaminated by the target point",
+                "Export metrics, predictions, calibration and report",
+            )
         with log.stage(2, "Export unmistakably unsafe artifacts"):
             tables = log.run_dir / "tables"
-            for name, frame in [
+            exports = [
                 ("demo_crosswalk", crosswalk),
                 ("demo_data_flow", flow),
                 ("demo_metrics", metrics),
@@ -508,11 +585,37 @@ def run_unsafe_demo(root, *, allow_known_leakage=False, mode="dev", run_id=None)
                         ]
                     ),
                 ),
-            ]:
-                write_table(tables / f"{name}.csv", frame)
+            ]
+            for name, frame in log.iter_units(
+                exports, "table exports", describe=lambda item: item[0]
+            ):
+                path = tables / f"{name}.csv"
+                write_table(path, frame)
+                log.emit(
+                    "ARTIFACT_WRITTEN",
+                    phase=2,
+                    message=f"{path.name}: rows={len(frame):,}; bytes={path.stat().st_size:,}",
+                    artifact_path=str(path.relative_to(root)),
+                    rows=len(frame),
+                    size_bytes=path.stat().st_size,
+                )
+            log.emit(
+                "EXPORT_START", phase=2, message=f"Parquet predictions: {len(predictions):,} rows"
+            )
             predictions.to_parquet(tables / "demo_predictions.parquet", index=False)
+            log.emit(
+                "ARTIFACT_WRITTEN",
+                phase=2,
+                message="demo_predictions.parquet",
+                rows=len(predictions),
+                size_bytes=(tables / "demo_predictions.parquet").stat().st_size,
+            )
             figure = log.run_dir / "figures/cumulative_loss_known_leakage.png"
-            plot_predictions(predictions, figure)
+            log.emit("EXPORT_START", phase=2, message="Render cumulative-loss figure")
+            log.call("Render cumulative loss figure", plot_predictions, predictions, figure)
+            log.emit(
+                "ARTIFACT_WRITTEN", phase=2, message=figure.name, size_bytes=figure.stat().st_size
+            )
             reconciliation = crosswalk.reconciliation_status.value_counts().to_dict()
             table = ["| Model | Log loss | Brier | AUC | Accuracy |", "|---|---:|---:|---:|---:|"]
             for row in metrics.itertuples():
@@ -569,7 +672,7 @@ Production `run`, `freeze`, and `confirm` remain protected. This command does no
             # Keep the report image link usable within the immutable run too.
             shutil.copy2(figure, log.run_dir / figure.name)
             output.mkdir(parents=True, exist_ok=True)
-            for path in [
+            publications = [
                 log.run_dir / "unsafe_demo_report.md",
                 figure,
                 *(
@@ -581,7 +684,10 @@ Production `run`, `freeze`, and `confirm` remain protected. This command does no
                         "known_leakage_register",
                     ]
                 ),
-            ]:
+            ]
+            for path in log.iter_units(
+                publications, "published artifacts", describe=lambda item: item.name
+            ):
                 shutil.copy2(path, output / path.name)
             log.manifest.update(
                 archive_revision=sources["archive_revision"],
@@ -601,7 +707,7 @@ Production `run`, `freeze`, and `confirm` remain protected. This command does no
                 split_lock_created=False,
                 confirmation_bundle_created=False,
             )
-        log.human_update(
+        log.note(
             "Demonstration completed",
             WARNING,
             f"{len(points)} real points processed",

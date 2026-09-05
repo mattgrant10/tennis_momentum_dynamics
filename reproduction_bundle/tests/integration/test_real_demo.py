@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
 def test_real_run_all_artifacts_and_production_boundary(tmp_path, monkeypatch):
     monkeypatch.setenv("MPLCONFIGDIR", str(tmp_path / "matplotlib"))
     (tmp_path / "configs").mkdir()
-    for name in ["demo_sources.json", "demo_aliases_v1.csv"]:
+    for name in ["demo_sources.json", "demo_aliases_v1.csv", "logging.yaml"]:
         (tmp_path / "configs" / name).write_bytes((ROOT / "configs" / name).read_bytes())
     sources = json.loads((ROOT / "configs/demo_sources.json").read_text())
     for source in sources["sources"]:
@@ -88,6 +88,18 @@ def test_real_run_all_artifacts_and_production_boundary(tmp_path, monkeypatch):
     ]
     assert all((run / p).exists() for p in expected)
     assert demo.verify_artifacts(tmp_path, run) >= len(expected)
+    events = [json.loads(line) for line in (run / "logs/events.jsonl").read_text().splitlines()]
+    assert len([e for e in events if e["event"] == "SOURCE_VERIFIED"]) == 10
+    assert len([e for e in events if e["event"] == "FILE_LOADED"]) == 6
+    assert len([e for e in events if e["event"] == "MODEL_METRICS"]) == 4
+    assert (
+        len([e for e in events if e["event"] == "UNIT_COMPLETE" and e["unit"] == "matches"]) == 505
+    )
+    assert any(e["event"] == "TABLE_PREVIEW" for e in events)
+    assert all("warning_count" in e and "eta_seconds" in e for e in events)
+    human = (run / "logs/human_progress.md").read_text()
+    assert human.count("- Blocker:") >= 7
+    assert "log_loss=" in (run / "logs/console.log").read_text()
     for path in [*run.rglob("*"), *(tmp_path / "outputs/unsafe_demo").rglob("*")]:
         if not path.is_file():
             continue

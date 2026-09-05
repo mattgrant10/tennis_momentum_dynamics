@@ -79,6 +79,37 @@ The latter two permit after-current-point state and undocumented supplied variab
 known-leakage register also identifies `tourney_date` as a tournament reference date, not match day.
 These models are not replacements for structural, dynamic, form or regime models.
 
+## Detailed live logging
+
+`make unsafe-demo` runs unbuffered in `dev` mode. The logger reads `configs/logging.yaml`:
+
+- `dev`: timestamped DEBUG/INFO events, two live progress rows, bounded three-row/eight-column
+  previews, source hashes, file sizes and row counts, validation results, and per-model metrics.
+- `test`: the same persisted diagnostics and bounded previews, without animated progress.
+- `prod`: INFO/WARNING/ERROR console events and progress, without table previews. DEBUG events
+  remain available in the persisted logs.
+
+One bar counts the three actual demonstration stages; the other counts the current real units:
+source verification, CSV loading, match reconciliation, feature operations, model fits, or exports.
+Both show completed/total, elapsed time, ETA where available, and warning count. These are demo
+stages, not a claim that scientific Phases 0–7 ran. No delays are added to make progress visible.
+Every match is recorded in JSON; console match updates are bounded to every 50 matches and the last
+match. Completed stage and unit lines remain visible after the live bars finish.
+
+Each event retains UTC time, severity, stage, unit, counts, elapsed time, ETA and warning count.
+`logs/console.log` provides a plain-text transcript, including preview values. `events.jsonl`
+contains the structured fields. `human_progress.md` explains observations, evidence, implications,
+blockers, and next actions throughout the run. `stage_status.csv` records start/end timestamps,
+status and duration; validation and human-status files are flushed during execution, not only at exit.
+The logging settings and logging configuration hash are captured in the run manifest.
+
+For a quieter run:
+
+```bash
+PYTHONPATH=src /opt/anaconda3/envs/tennissignal2/bin/python -u -m tennis_momentum.cli \
+unsafe-demo --allow-known-leakage --mode prod
+```
+
 ## Outputs and validation
 
 `outputs/unsafe_demo` contains the report, metrics, crosswalk, calibration, leakage register and
