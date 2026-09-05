@@ -1,0 +1,13 @@
+required:
+  - source_id
+  - path
+  - source_url
+  - revision
+  - licence
+  - sha256
+  - schema_hash
+  - row_count
+  - grain
+  - retrieved_at_utc
+  - status
+

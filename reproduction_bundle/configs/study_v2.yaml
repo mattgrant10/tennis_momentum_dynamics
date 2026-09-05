@@ -1,0 +1,33 @@
+study_id: tennis_momentum_v2
+seed: 20260904
+workers: 4
+scope:
+  market_stage_2: false
+  deployment: false
+  primary_tours: [ATP, WTA]
+  prediction_population: grand_slam_main_draw_singles
+sources:
+  legacy_root: inputs/Collated
+  archive_root: data/raw/upstream/tennis-sackmann-archive
+  archive_revision: 83733587353df8a41f2fd4f516147d5aa83f5a8d
+split:
+  minimum_locked_events: 2
+  expected_locked_year: 2024
+  expected_locked_events: [wimbledon, usopen]
+  validation_years: [2022, 2023]
+  selection_uses_outcomes: false
+hard_gate:
+  require_verified_source: true
+  require_two_players: true
+  require_tour: true
+  require_calendar_date: true
+  require_unique_match_crosswalk: true
+  require_strict_point_order: true
+  allow_identity_proxy: false
+  allow_date_proxy: false
+  allow_interruption_proxy: false
+prohibited_predictors:
+  - P1Momentum
+  - P2Momentum
+  - P1TurningPoint
+  - P2TurningPoint

@@ -1,0 +1,19 @@
+version: 1
+default_mode: dev
+modes:
+  dev:
+    level: DEBUG
+    show_progress: true
+    emit_previews: true
+    persist: true
+  test:
+    level: DEBUG
+    show_progress: false
+    emit_previews: true
+    persist: true
+  prod:
+    level: INFO
+    show_progress: true
+    emit_previews: false
+    persist: true
+

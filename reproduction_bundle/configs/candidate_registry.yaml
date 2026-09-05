@@ -1,0 +1,18 @@
+form:
+  event_windows: [3, 5, 10, 20, 40]
+  calendar_days: [14, 30, 60, 120, 240]
+  include_last: [true, false]
+momentum:
+  all_point_windows: [2, 4, 8, 16, 32]
+  role_aligned_windows: [2, 4, 8]
+  horizons: [next_point, next_2, next_4, next_8, next_16, next_service_game, next_game, current_set, match]
+  operators: [rolling_mean, ewma, fast_slow, signed_run]
+regime:
+  detectors: [local_slope, state_space, cusum, page_hinkley, bocpd, regime_switching]
+evaluation:
+  primary_metric: log_loss
+  bootstrap_replicates_final: 2000
+  familywise_method: holm
+  familywise_alpha: 0.05
+  exploratory_fdr: 0.05
+
