@@ -1,5 +1,8 @@
 # Tennis Momentum Dynamics
 
+Start with [the current handover](HANDOVER.md) and [handover history](handoffs/CHANGELOG.md).
+The versioning workflow is in [handoffs/README.md](handoffs/README.md).
+
 The Python project is in [`reproduction_bundle`](reproduction_bundle/README.md).
 
 The production research path remains gated. A separate real-data demonstration is available:

@@ -1,0 +1,10 @@
+{
+  "version": "v0001",
+  "updated_utc": "2026-09-05T10:54:04Z",
+  "reviewed_commit": "8366b85147f8c1d5d3500af0edf83bf898a98399",
+  "branch": "feat/unsafe-real-data-demo",
+  "worktree_dirty": true,
+  "summary": "Initial detailed handover: verified demo and logging, research blockers, execution roadmap, and versioned handoff workflow; 62 tests pass.",
+  "sha256": "de8de23f8f51e42b8810818af8cd93c079f449d757efd06fe23dd083bab88ec3",
+  "previous_sha256": null
+}
