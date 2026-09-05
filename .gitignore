@@ -10,9 +10,9 @@ __pycache__/
 .env.*
 *.pem
 *.key
-data/raw/
-data/canonical/
-data/features/
+**/data/raw/
+**/data/canonical/
+**/data/features/
 inputs/
 runs/
 work/
@@ -22,3 +22,4 @@ outputs/
 *.pkl
 *.joblib
 BUNDLE_CONTENTS_SHA256.csv
+*.egg-info/

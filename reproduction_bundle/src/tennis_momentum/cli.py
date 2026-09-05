@@ -132,5 +132,23 @@ def reproduce(manifest: Annotated[Path, typer.Option(exists=True, dir_okay=False
     raise typer.BadParameter("No completed Phases 0-7 run is currently available to reproduce.")
 
 
+@app.command("unsafe-demo")
+def unsafe_demo(
+    allow_known_leakage: Annotated[bool, typer.Option(help="Acknowledge invalid scientific inference")] = False,
+    mode: Annotated[str, typer.Option(help="dev, test, or prod logging; always unsafe")] = "dev",
+    run_id: Annotated[str | None, typer.Option()] = None,
+) -> None:
+    """UNSAFE DEMO — INVALID FOR SCIENTIFIC INFERENCE."""
+    if not allow_known_leakage:
+        raise typer.BadParameter("UNSAFE DEMO — INVALID FOR SCIENTIFIC INFERENCE: requires --allow-known-leakage")
+    from tennis_momentum.orchestration.demo import WARNING, run_unsafe_demo
+
+    try:
+        run_dir = run_unsafe_demo(ROOT, allow_known_leakage=True, mode=mode, run_id=run_id)
+    except ValueError as exc:
+        raise typer.BadParameter(f"{WARNING}: {exc}") from exc
+    typer.echo(f"{WARNING}\nrun={run_dir}\nreport={run_dir / 'unsafe_demo_report.md'}")
+
+
 if __name__ == "__main__":
     app()

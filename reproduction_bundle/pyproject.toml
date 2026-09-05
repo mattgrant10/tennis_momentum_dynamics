@@ -50,6 +50,11 @@ addopts = "-ra"
 line-length = 100
 target-version = "py311"
 
+# Keep the baseline correctness rule set stable across Ruff versions.
+# New demo code additionally runs import, upgrade, bugbear and simplification checks.
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
 [tool.mypy]
 python_version = "3.11"
 warn_unused_configs = true

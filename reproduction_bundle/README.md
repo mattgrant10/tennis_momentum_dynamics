@@ -1,6 +1,6 @@
 # Tennis Momentum, Form and Regime Dynamics V2.0
 
-This repository executes Phases 0–7 of a leakage-safe empirical programme asking whether
+This repository contains the Phase-0 audit and scaffolding for a Phases 0–7 empirical programme asking whether
 pre-match form, within-match residual momentum, trend, or regime signals improve chronological
 out-of-sample tennis forecasts beyond structural ability, server/receiver and score state,
 pre-match form, and dynamic current-ability updating.
@@ -55,3 +55,16 @@ human-readable progress report.
 See `docs/research_contract.md`, `docs/data_contract.md`, `docs/methodology.md`,
 `docs/phase_gates.md`, and `docs/reproduction.md`.
 
+
+## Unsafe real-data demonstration
+
+**UNSAFE DEMO — INVALID FOR SCIENTIFIC INFERENCE**
+
+A separate `unsafe-demo --allow-known-leakage` command runs four mechanical models on real
+2024 Wimbledon and US Open data. It does not unlock production research or implement Phases 1–7.
+
+```bash
+make unsafe-demo
+```
+
+See [unsafe_demo.md](docs/unsafe_demo.md) for acquisition, setup, outputs and acceptance tests.

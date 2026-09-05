@@ -1,0 +1,56 @@
+{
+  "archive_revision": "83733587353df8a41f2fd4f516147d5aa83f5a8d",
+  "archive_url": "https://github.com/Aneeshers/tennis-sackmann-archive",
+  "sources": [
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/LICENSE",
+      "archive_path": "LICENSE",
+      "sha256": "d128251e9a3725f694c97a6761df96610481f92a6a69ab936174acb0c4be0589"
+    },
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/README.md",
+      "archive_path": "README.md",
+      "sha256": "9037ec2e60bae5b7b57e1b465f11a9a4b0cedfd6715f3ae8c0962a32585bdfee"
+    },
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/atp/atp_matches_2024.csv",
+      "archive_path": "atp/atp_matches_2024.csv",
+      "sha256": "73aec32247a0db68d8aa8fd8003eefea132905177f1cb145502d9215b53311be"
+    },
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/slam_pointbypoint/2024-usopen-matches.csv",
+      "archive_path": "slam_pointbypoint/2024-usopen-matches.csv",
+      "sha256": "82ada2ed864fd9eec10181320f036dae28b139c38b56622092cb6376975daf85"
+    },
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/slam_pointbypoint/2024-wimbledon-matches.csv",
+      "archive_path": "slam_pointbypoint/2024-wimbledon-matches.csv",
+      "sha256": "51fd9571a8856b424dc8d934b4450ea91cca9bbf20881bfe2eff3b2b7876899b"
+    },
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/slam_pointbypoint/UPSTREAM_README.md",
+      "archive_path": "slam_pointbypoint/UPSTREAM_README.md",
+      "sha256": "ce863a9472638346b666c398f403486df15365264a48246296fcbaa189b2163c"
+    },
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/slam_pointbypoint/data_dictionary.txt",
+      "archive_path": "slam_pointbypoint/data_dictionary.txt",
+      "sha256": "d7a03828c7a3516a60b974f10d62cc76a0cd0a5287bac41d245f5fcfe1bba1a3"
+    },
+    {
+      "path": "data/raw/upstream/tennis-sackmann-archive/wta/wta_matches_2024.csv",
+      "archive_path": "wta/wta_matches_2024.csv",
+      "sha256": "d9bba2a0b3793f63c737ef62a809b82b56b3ad0ee94e1f95e78cecfac7615ed2"
+    },
+    {
+      "path": "inputs/Collated/PBP/Wimbledon/2024-wimbledon-points.csv",
+      "archive_path": "slam_pointbypoint/2024-wimbledon-points.csv",
+      "sha256": "442f9b8564744c966dfa9974dcb4d5af999d8cb88634cec1aff304e33c3a9238"
+    },
+    {
+      "path": "inputs/Collated/PBP/USOpen/2024-usopen-points.csv",
+      "archive_path": "slam_pointbypoint/2024-usopen-points.csv",
+      "sha256": "ffb6edb889a8710659802a0353eae765ff19c6eff5fa2755e1f5155ea8e4e3b6"
+    }
+  ]
+}
