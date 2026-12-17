@@ -22,3 +22,10 @@ outputs/
 *.pkl
 *.joblib
 BUNDLE_CONTENTS_SHA256.csv
+
+*.py[cod]
+!.env.example
+*.log
+.ipynb_checkpoints/
+studies/data/
+studies/results/

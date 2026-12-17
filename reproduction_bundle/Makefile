@@ -1,5 +1,5 @@
-PYTHON ?= /opt/anaconda3/envs/tennissignal2/bin/python
-TEST_PYTHON ?= /opt/anaconda3/bin/python
+PYTHON ?= python
+TEST_PYTHON ?= $(PYTHON)
 PYTHONPATH := src
 
 .PHONY: test audit status verify

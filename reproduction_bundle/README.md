@@ -1,6 +1,6 @@
 # Tennis Momentum, Form and Regime Dynamics V2.0
 
-This repository executes Phases 0–7 of a leakage-safe empirical programme asking whether
+This directory implements the Phase 0 data audit for a proposed study of whether
 pre-match form, within-match residual momentum, trend, or regime signals improve chronological
 out-of-sample tennis forecasts beyond structural ability, server/receiver and score state,
 pre-match form, and dynamic current-ability updating.
@@ -18,13 +18,13 @@ emits a blocked report; downstream model commands refuse to run.
 
 ## Commands
 
-Use the existing Python 3.11 `tennissignal2` environment or another environment satisfying
+Use a Python 3.11 environment satisfying
 `requirements.lock`:
 
 ```bash
 make test
 make audit
-PYTHONPATH=src /opt/anaconda3/envs/tennissignal2/bin/python -m tennis_momentum.cli status --latest
+PYTHONPATH=src python -m tennis_momentum.cli status --latest
 ```
 
 Planned gated interfaces:
@@ -54,4 +54,3 @@ human-readable progress report.
 
 See `docs/research_contract.md`, `docs/data_contract.md`, `docs/methodology.md`,
 `docs/phase_gates.md`, and `docs/reproduction.md`.
-
